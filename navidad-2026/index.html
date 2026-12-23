@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050a1f">
+<title>Para ti · Navidad 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600&family=Jost:wght@300;400&family=Pinyon+Script&display=swap" rel="stylesheet">
+<style>
+  :root{--noche:#050a1f;--oro:#ffd98a;--hueso:#fff6e2}
+  *{box-sizing:border-box;margin:0;padding:0}
+  /* Celular: sin zoom, sin seleccionar texto, sin "rebote" al arrastrar el cielo */
+  html,body{height:100%;overflow:hidden;background:var(--noche);color:var(--hueso);
+    font-family:'Jost',system-ui,sans-serif;-webkit-tap-highlight-color:transparent;
+    touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  body{background:
+    radial-gradient(ellipse 120% 60% at 50% 100%, rgba(120,70,110,.35) 0%, transparent 65%),
+    linear-gradient(180deg,#040818 0%,#09123d 55%,#1a1236 100%)}
+  button{font-family:inherit;touch-action:manipulation}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+  canvas.arrastrando{cursor:grabbing}
+  canvas.sobre{cursor:pointer}
+
+  /* ---------- Puntos de progreso (una estrella por cada mensaje) ---------- */
+  #progreso{position:fixed;z-index:3;top:calc(1.2rem + env(safe-area-inset-top,0px));left:0;right:0;
+    display:flex;justify-content:center;gap:.6rem;pointer-events:none;opacity:0;transition:opacity 2s ease}
+  body.jugando #progreso{opacity:1}
+  #progreso i{width:7px;height:7px;border-radius:50%;border:1px solid rgba(255,217,138,.55);transition:all .9s ease}
+  #progreso i.on{background:var(--oro);border-color:var(--oro);box-shadow:0 0 10px 2px rgba(255,200,90,.7)}
+
+  /* ---------- Frase de cada estrella ---------- */
+  #frase{position:fixed;z-index:3;left:0;right:0;top:57%;padding:0 1.6rem;text-align:center;pointer-events:none;
+    opacity:0;filter:blur(10px);transform:translateY(10px);
+    transition:opacity 1.4s ease, filter 1.4s ease, transform 1.4s ease}
+  #frase.visible{opacity:1;filter:blur(0);transform:none}
+  #frase::before{content:'';position:absolute;z-index:-1;left:-6%;right:-6%;top:-2.2rem;bottom:-2.2rem;
+    background:radial-gradient(ellipse 62% 60% at 50% 50%, rgba(5,10,31,.82) 0%, rgba(5,10,31,.55) 50%, transparent 100%)}
+  #frase p{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;
+    font-size:clamp(1.9rem,6.6vw,2.9rem);line-height:1.28;max-width:22ch;margin:0 auto;color:var(--hueso);
+    text-shadow:0 0 18px rgba(5,10,31,.95),0 0 30px rgba(255,200,90,.35),0 2px 8px rgba(0,0,0,.9)}
+
+  /* ---------- Pista inferior ---------- */
+  #pista{position:fixed;z-index:3;left:0;right:0;bottom:calc(7vh + env(safe-area-inset-bottom,0px));text-align:center;
+    font-weight:300;font-size:1.05rem;letter-spacing:.08em;color:rgba(255,240,210,.85);pointer-events:none;
+    text-shadow:0 0 12px rgba(5,10,31,.95),0 2px 6px rgba(0,0,0,.8);opacity:0;transition:opacity 1.2s ease}
+  #pista.visible{opacity:1}
+
+  /* ---------- Final ---------- */
+  #elFinal{position:fixed;z-index:3;left:0;right:0;bottom:calc(3vh + env(safe-area-inset-bottom,0px));padding:0 1.5rem;text-align:center;pointer-events:none;
+    opacity:0;filter:blur(10px);transition:opacity 2.2s ease, filter 2.2s ease}
+  #elFinal.visible{opacity:1;filter:blur(0)}
+  #elFinal h2{font-family:'Pinyon Script',cursive;font-weight:400;font-size:clamp(3rem,12.5vw,5.4rem);line-height:1.05;
+    color:var(--hueso);text-shadow:0 0 28px rgba(255,200,90,.55),0 2px 8px rgba(0,0,0,.9)}
+  #elFinal p{margin-top:.6rem;font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;
+    font-size:clamp(1.4rem,4.8vw,1.9rem);line-height:1.3;color:#ffe3a3;text-shadow:0 0 14px rgba(5,10,31,.95),0 2px 6px rgba(0,0,0,.9)}
+  #otra{margin-top:1.6rem;pointer-events:auto;padding:.6rem 1.3rem;border-radius:999px;border:1px solid rgba(255,217,138,.4);
+    background:rgba(5,10,31,.82);color:rgba(255,235,190,.95);font-weight:300;font-size:.95rem;letter-spacing:.06em;cursor:pointer;
+    opacity:0;visibility:hidden;transition:opacity 2s ease, visibility 0s 2s}
+  #otra.visible{opacity:.85;visibility:visible;transition:opacity 2s ease, visibility 0s}
+
+  /* ---------- Botón de sonido ---------- */
+  #sonido{position:fixed;z-index:6;top:calc(.9rem + env(safe-area-inset-top,0px));right:calc(.9rem + env(safe-area-inset-right,0px));
+    width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,217,138,.4);background:rgba(5,10,31,.45);
+    color:var(--oro);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  #sonido svg{width:20px;height:20px}
+  #sonido .corte{opacity:0}
+  #sonido.silencio .corte{opacity:1}
+  #sonido.silencio .ondas{opacity:.25}
+
+  /* ---------- Aviso ---------- */
+  #aviso{position:fixed;z-index:7;top:calc(4.2rem + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
+    width:max-content;max-width:min(90vw,420px);padding:.7rem 1rem;border-radius:10px;text-align:center;
+    background:rgba(5,10,31,.85);border:1px solid rgba(255,217,138,.4);font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .5s}
+  #aviso.visible{opacity:1}
+
+  /* ---------- Portada ---------- */
+  #portada{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:2rem;
+    background:radial-gradient(ellipse 90% 60% at 50% 40%, rgba(11,21,72,.55), rgba(5,10,31,.9));
+    transition:opacity 2.2s ease, visibility 0s 2.2s}
+  #portada.oculta{opacity:0;visibility:hidden;pointer-events:none}
+  #portada small{letter-spacing:.35em;text-transform:uppercase;font-size:.78rem;color:rgba(255,217,138,.85)}
+  #portada h1{font-family:'Pinyon Script',cursive;font-weight:400;font-size:clamp(3.4rem,15vw,6.4rem);line-height:1.05;
+    margin:.9rem 0 .7rem;color:var(--hueso);text-shadow:0 0 30px rgba(255,200,90,.45)}
+  #portada p{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;
+    font-size:clamp(1.3rem,4.6vw,1.8rem);line-height:1.35;color:rgba(255,246,226,.9);max-width:24ch}
+  #abrir{margin-top:2.2rem;padding:.95rem 1.9rem;border-radius:999px;border:1px solid rgba(255,217,138,.65);
+    background:rgba(5,10,31,.5);color:var(--oro);font-weight:400;font-size:1rem;letter-spacing:.08em;cursor:pointer;
+    animation:respira 2.6s ease-in-out infinite}
+  #abrir:focus-visible{outline:2px solid var(--oro);outline-offset:3px}
+  #portada em{display:block;margin-top:1.1rem;font-style:normal;font-weight:300;font-size:.85rem;color:rgba(255,240,210,.55);letter-spacing:.05em}
+  @keyframes respira{0%,100%{box-shadow:0 0 0 0 rgba(255,217,138,0)}50%{box-shadow:0 0 24px 2px rgba(255,217,138,.3)}}
+
+  /* ---------- Celulares angostos ---------- */
+  @media (max-width:420px){
+    #frase{padding:0 1.1rem}
+    #frase p{font-size:clamp(1.6rem,7.4vw,2rem)}
+    #pista{font-size:.95rem;padding:0 1rem}
+    #progreso{justify-content:flex-start;padding-left:1.1rem;top:calc(1.9rem + env(safe-area-inset-top,0px))}
+  }
+  /* ---------- Pantallas bajitas (celular acostado) ---------- */
+  @media (max-height:560px){
+    #frase{top:50%}
+    #frase p{font-size:clamp(1.3rem,6vh,2rem);max-width:34ch}
+    #elFinal h2{font-size:clamp(2rem,11vh,3.4rem)}
+    #elFinal p{margin-top:.2rem;font-size:1.05rem}
+    #elFinal #otra{margin-top:.5rem;padding:.45rem 1rem}
+    #pista{bottom:4vh}
+    #portada{padding:1rem}
+    #portada h1{font-size:13vh;margin:.3rem 0}
+    #portada p{font-size:1.1rem}
+    #abrir{margin-top:.9rem;padding:.7rem 1.5rem}
+    #portada em{margin-top:.5rem}
+  }
+  @media (prefers-reduced-motion:reduce){ #abrir{animation:none} }
+</style>
+</head>
+<body>
+
+<canvas id="cielo" aria-hidden="true"></canvas>
+<div id="progreso" aria-hidden="true"></div>
+<div id="frase" role="status" aria-live="polite"><p></p></div>
+<div id="pista" aria-hidden="true"></div>
+<div id="elFinal">
+  <h2></h2>
+  <p></p>
+  <button id="otra" type="button">Abrir otro regalo 🎁</button>
+</div>
+
+<button id="sonido" type="button" aria-label="Silenciar música">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4 9v6h4l5 4V5L8 9H4z"/>
+    <g class="ondas"><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/></g>
+    <path class="corte" d="M3 3l18 18"/>
+  </svg>
+</button>
+<div id="aviso" role="status"></div>
+
+<div id="portada">
+  <small>Navidad · 2026</small>
+  <h1></h1>
+  <p>Hay una carta escrita en el cielo.</p>
+  <button id="abrir" type="button">Abrir la carta</button>
+  <em>Sube un poco el volumen</em>
+</div>
+
+<script>
+/* =====================================================================
+   ✏️  LO QUE PUEDES CAMBIAR
+   ---------------------------------------------------------------------
+   · NOMBRE: también se puede cambiar con el enlace: navidad-2026.html?para=Ame
+   · FRASES: una por estrella (son 8: Tauro se arma en ese orden; la última es Aldebarán)
+   · ARCHIVO_MUSICA: va en la misma carpeta que este HTML. Si no existe, la carta funciona igual (sin música).
+   ===================================================================== */
+const params = new URLSearchParams(location.search);
+const NOMBRE = (params.get('para') || 'América').slice(0, 40);
+const ARCHIVO_MUSICA = 'love2.mp3';
+const VOLUMEN_MUSICA = 0.85;          // 0 a 1
+const TITULO_FINAL = 'Feliz Navidad';
+const SUBTITULO_FINAL = 'Contigo, cualquier invierno es hogar.';
+const PALABRA_ESTRELLAS = NOMBRE;     // la palabra que el cielo escribe con estrellas al final
+const RETRASO_COMPAS = 0.3;           // segundos para que aparezca la flecha guía (con una frase en pantalla espera 1 s más)
+
+const FRASES = [
+  'Hay noches frías que se vuelven hogar cuando pienso en ti.',
+  'Este año entendí que la Navidad no es una fecha. Es una persona.',
+  'Ame, contigo hasta el silencio abriga.',
+  'Si pudiera, mi amor, te regalaría todas estas estrellas.',
+  'Pero tú ya me diste la única luz que necesitaba.',
+  'No sé qué traerá el próximo año. Solo sé que quiero vivirlo contigo.',
+  'Gracias por quedarte, por cuidarme, por ser mi lugar favorito.',
+  'Y entre todas las estrellas, mi amor, tú eres la que guía mi cielo.'
+];
+
+/* La constelación de Tauro (estilizada para que se pueda tocar bien en el celular).
+   1 unidad ≈ 40% del lado corto de la pantalla. El orden de la lista es el de descubrimiento;
+   la última es Aldebarán, la estrella más brillante de Tauro. */
+const TAURO = [
+  [ 2.5,  2.1 ],   // 0 · Lambda
+  [ 1.35, 1.15],   // 1 · Gamma (vértice de la V)
+  [ 1.05, 0.0 ],   // 2 · Delta
+  [ 0.1, -0.85],   // 3 · Ain (Épsilon)
+  [-2.3, -2.6 ],   // 4 · Elnath (cuerno de arriba)
+  [-2.5, -0.5 ],   // 5 · Zeta (cuerno de abajo)
+  [ 0.45, 0.8 ],   // 6 · Theta
+  [-0.35, 0.35]    // 7 · Aldebarán (el ojo del toro)
+];
+const ARISTAS = [[0, 1], [1, 2], [2, 3], [3, 4], [1, 6], [6, 7], [7, 5]];
+const CENTRO = { x: 0.1, y: -0.15 }, ANCHO_TAURO = 8.4, ALTO_TAURO = 5.5;   // incluye el dibujo del toro
+
+/* =====================================================================
+   Utilidades y estado
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const TAU = Math.PI * 2;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const mod = (v, m) => ((v % m) + m) % m;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const reducir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const cv = $('cielo'), g = cv.getContext('2d');
+const elProgreso = $('progreso'), elFrase = $('frase'), elFraseP = elFrase.querySelector('p');
+const elPista = $('pista'), elFinal = $('elFinal'), btnOtra = $('otra'), btnAbrir = $('abrir');
+const portada = $('portada'), btnSonido = $('sonido'), elAviso = $('aviso');
+
+let W = 0, H = 0, DPR = 1, U = 200, TW = 0, TH = 0;
+let fase = 'intro';                 // 'intro' → 'cielo' → 'cierre' → 'final'
+let t = 0, ultimo = 0;
+const cam = { x: 0.5, y: -0.7, z: 1, ay: 0.5, obj: null };   // cámara en "unidades"; ay = altura (0 a 1) donde queda el centro
+const vel = { x: 0, y: 0 };
+let arr = null;                      // dedo/mouse apoyado
+let siguiente = 0, ultimaAccion = 0, ultimoHito = 0, fraseVisible = false, tFinal = 0;
+let silenciado = false, textoPista = '';
+let capas = [], arboles = [], copos = [], fugaces = [], chispas = [];
+let proxFugaz = 5, poema = null, poemaCreando = false, brillo = 0;
+
+const estrellas = TAURO.map((p, i) => ({ i, ux: p[0], uy: p[1], found: false, t0: 0 }));
+const aristas = ARISTAS.map(([a, b]) => ({ a, b, prog: 0 }));
+const luces = [];                    // lucecitas sobre las líneas de Tauro (aparecen al completarla)
+ARISTAS.forEach(([a, b], n) => [0.33, 0.67].forEach((k, j) => luces.push({
+  ux: TAURO[a][0] + (TAURO[b][0] - TAURO[a][0]) * k, uy: TAURO[a][1] + (TAURO[b][1] - TAURO[a][1]) * k,
+  fase: rnd(0, TAU), c: (n + j) % 3 === 0 ? '255,154,139' : '255,226,150', d: rnd(0, 1.4)
+})));
+
+$('portada').querySelector('h1').textContent = 'Para ' + NOMBRE;
+document.title = 'Para ' + NOMBRE + ' · Navidad 2026';
+elFinal.querySelector('h2').textContent = TITULO_FINAL;
+elFinal.querySelector('p').textContent = SUBTITULO_FINAL;
+FRASES.forEach(() => elProgreso.appendChild(document.createElement('i')));
+
+/* =====================================================================
+   Tamaño de pantalla
+   ===================================================================== */
+function ajustar() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  U = clamp(Math.min(W, H) * 0.42, 150, 300);
+  TW = W + 200; TH = H + 200;
+
+  // estrellas de fondo en 3 capas (las lejanas se mueven poco, las cercanas más: da profundidad)
+  const base = W * H / 3600;
+  capas = [
+    { f: 0.10, n: base * 1.0, r: [0.4, 1.0] },
+    { f: 0.28, n: base * 0.55, r: [0.6, 1.3] },
+    { f: 0.60, n: base * 0.28, r: [0.8, 2.0] }
+  ].map(c => ({
+    f: c.f,
+    st: Array.from({ length: Math.min(300, Math.round(c.n)) }, () => ({
+      x: rnd(0, TW), y: rnd(0, TH), r: rnd(c.r[0], c.r[1]), a: rnd(0.4, 1), fase: rnd(0, TAU), vel: rnd(0.6, 2.4),
+      c: ['255,246,226', '255,224,160', '190,210,255'][(Math.random() * 3) | 0]
+    }))
+  }));
+  // pinos del horizonte
+  arboles = [];
+  for (let x = -20; x < W + 320; x += rnd(14, 34)) {
+    const h = rnd(H * 0.035, H * 0.09);
+    arboles.push({ x, h, w: h * rnd(0.35, 0.5) });
+  }
+  // nieve
+  copos = Array.from({ length: W < 600 ? 50 : 90 }, () => ({
+    x: rnd(0, W), y: rnd(0, H), r: rnd(0.8, 2.2), vy: rnd(14, 34), fase: rnd(0, TAU), amp: rnd(6, 18)
+  }));
+  crearFondo(); crearPaisaje();
+  if (fase === 'final') { poema = null; poemaCreando = false; cam.z = zFinal(); cam.ay = ayFinal(); cam.obj = { x: CENTRO.x, y: CENTRO.y, z: cam.z, ay: cam.ay }; }
+}
+let espera = 0;
+addEventListener('resize', () => {
+  clearTimeout(espera);
+  espera = setTimeout(() => { if (window.innerWidth !== W || Math.abs(window.innerHeight - H) > 120) ajustar(); else {
+    H = window.innerHeight; cv.height = Math.round(H * DPR); g.setTransform(DPR, 0, 0, DPR, 0, 0); } }, 120);
+});
+
+/* Cámara: de "unidades del mundo" a píxeles de pantalla */
+function aPantalla(ux, uy) {
+  return [(ux - cam.x) * U * cam.z + W / 2, (uy - cam.y) * U * cam.z + H * cam.ay];
+}
+// Reparte el espacio libre sobre el texto final: arriba Tauro, debajo el nombre
+function espacioFinal() {
+  const top = 56, libre = Math.max(120, elFinal.offsetTop - top);
+  return { top, libre };
+}
+function zFinal() {
+  const { libre } = espacioFinal();
+  return Math.min(libre * 0.62 / (ALTO_TAURO * U), 0.86 * W / (ANCHO_TAURO * U));
+}
+function ayFinal() { const { top, libre } = espacioFinal(); return (top + libre * 0.34) / H; }
+
+/* =====================================================================
+   Sonido: música (love2.mp3) y campanitas al descubrir cada estrella
+   ===================================================================== */
+const musica = new Audio(ARCHIVO_MUSICA);
+musica.loop = true; musica.volume = 0; musica.preload = 'auto';
+musica.addEventListener('error', () => aviso('No encontré "' + ARCHIVO_MUSICA + '". Ponlo junto a este archivo para que suene la música.'));
+let ac = null, ganancia = null, eco = null;
+function fundir(el, obj, seg) {
+  clearInterval(el._f);
+  const ini = el.volume, pasos = Math.max(1, Math.round(seg * 20)); let i = 0;
+  el._f = setInterval(() => { i++; el.volume = clamp(ini + (obj - ini) * (i / pasos), 0, 1); if (i >= pasos) clearInterval(el._f); }, 50);
+}
+function prepararAudio() {            // se llama dentro del toque en "Abrir" (así el celular lo permite)
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';   // iPhone en modo silencio
+    if (!ac) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        ac = new AC();
+        ganancia = ac.createGain(); ganancia.gain.value = silenciado ? 0 : 0.6; ganancia.connect(ac.destination);
+        // eco suave: es lo que le da el aire "mágico"
+        eco = ac.createGain();
+        const retardo = ac.createDelay(1), vuelta = ac.createGain(), filtro = ac.createBiquadFilter();
+        retardo.delayTime.value = 0.23; vuelta.gain.value = 0.45;
+        filtro.type = 'lowpass'; filtro.frequency.value = 3800;
+        eco.connect(retardo); retardo.connect(filtro); filtro.connect(vuelta); vuelta.connect(retardo); filtro.connect(ganancia);
+      }
+    }
+    if (ac && ac.state !== 'running') ac.resume();
+  } catch (e) {}
+  musica.muted = silenciado;
+  const p = musica.play();
+  if (p && p.then) p.then(() => fundir(musica, VOLUMEN_MUSICA, 4)).catch(() => {});
+}
+function nota(f, cuando, dur, vol) {  // una nota de cajita musical con brillo
+  [[1, 1], [2.001, 0.35], [4.18, 0.1]].forEach(([m, k]) => {
+    const o = ac.createOscillator(), v = ac.createGain();
+    o.type = 'sine'; o.frequency.value = f * m;
+    v.gain.setValueAtTime(0.0001, cuando);
+    v.gain.exponentialRampToValueAtTime(vol * k, cuando + 0.012);
+    v.gain.exponentialRampToValueAtTime(0.0001, cuando + dur / Math.sqrt(m));
+    o.connect(v); v.connect(ganancia); v.connect(eco); o.start(cuando); o.stop(cuando + dur + 0.05);
+  });
+}
+function campanita(i) {               // polvo de estrellas: arpegio que sube y destellos
+  if (!ac || !ganancia) return;
+  if (ac.state !== 'running') ac.resume();
+  const escala = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093, 2349.32, 2637.02];
+  const t0 = ac.currentTime + 0.02, ultima = i === FRASES.length - 1;
+  const base = i % 6;
+  [0, 2, 3, 5].forEach((salto, k) => nota(escala[base + salto], t0 + k * 0.075, 1.6, 0.11));
+  for (let k = 0; k < 6; k++) nota(escala[7 + Math.floor(Math.random() * 6)] * 2, t0 + 0.3 + k * 0.06, 0.5, 0.018);
+  if (ultima) escala.forEach((f, k) => nota(f, t0 + 0.55 + k * 0.07, 2.2, 0.07));   // gran final
+}
+btnSonido.addEventListener('pointerdown', e => e.stopPropagation());
+btnSonido.addEventListener('click', e => {
+  e.stopPropagation();
+  silenciado = !silenciado;
+  btnSonido.classList.toggle('silencio', silenciado);
+  btnSonido.setAttribute('aria-label', silenciado ? 'Activar música' : 'Silenciar música');
+  musica.muted = silenciado;
+  if (ganancia) ganancia.gain.value = silenciado ? 0 : 0.6;
+});
+let tAviso = 0;
+function aviso(txt) {
+  elAviso.textContent = txt; elAviso.classList.add('visible');
+  clearTimeout(tAviso); tAviso = setTimeout(() => elAviso.classList.remove('visible'), 6000);
+}
+
+/* =====================================================================
+   Interacción: arrastrar el cielo y tocar la estrella que brilla
+   ===================================================================== */
+function abrir() {
+  if (fase !== 'intro') return;
+  fase = 'cielo';
+  ultimaAccion = ultimoHito = t;
+  portada.classList.add('oculta');
+  document.body.classList.add('jugando');
+  prepararAudio();
+}
+btnAbrir.addEventListener('click', abrir);
+
+cv.addEventListener('pointerdown', e => {
+  if (fase === 'intro') return;
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  arr = { x: e.clientX, y: e.clientY, mov: 0, t0: performance.now(), tp: performance.now() };
+  vel.x = vel.y = 0;
+  if (fase === 'cielo') cam.obj = null;
+  ultimaAccion = t;
+  cv.classList.add('arrastrando');
+});
+function sobreLuz(x, y) {
+  if (fase !== 'cielo') return false;
+  const s = estrellas[siguiente]; if (!s) return false;
+  const [sx, sy] = aPantalla(s.ux, s.uy);
+  return Math.hypot(x - sx, y - sy) < 58;
+}
+cv.addEventListener('pointerleave', () => { mouse = null; });
+cv.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse') mouse = { x: e.clientX, y: e.clientY };
+  if (!arr) return;
+  const dx = e.clientX - arr.x, dy = e.clientY - arr.y, ahora = performance.now();
+  const d = Math.max(0.008, (ahora - arr.tp) / 1000);
+  arr.x = e.clientX; arr.y = e.clientY; arr.tp = ahora; arr.mov += Math.hypot(dx, dy);
+  if (fase !== 'cielo') return;
+  const kx = -dx / (U * cam.z), ky = -dy / (U * cam.z);
+  cam.x += kx; cam.y += ky;
+  vel.x = vel.x * 0.5 + (kx / d) * 0.5; vel.y = vel.y * 0.5 + (ky / d) * 0.5;
+  if (fraseVisible && arr.mov > 14) ocultarFrase();     // al mover el cielo, la frase se va
+  ultimaAccion = t;
+});
+function soltar(e) {
+  if (!arr) return;
+  const fue = arr; arr = null;
+  cv.classList.remove('arrastrando');
+  if (fue.mov < 10 && performance.now() - fue.t0 < 500) tocar(e.clientX, e.clientY);
+}
+cv.addEventListener('pointerup', soltar);
+cv.addEventListener('pointercancel', () => { arr = null; cv.classList.remove('arrastrando'); });
+
+function tocar(x, y) {
+  if (fase === 'cielo') {
+    const s = estrellas[siguiente];
+    const [sx, sy] = aPantalla(s.ux, s.uy);
+    if (Math.hypot(x - sx, y - sy) < 58) { descubrir(siguiente); return; }
+  }
+  if (fase !== 'intro') chispasEn(x, y);
+}
+function chispasEn(x, y) {
+  const n = reducir ? 3 : 8;
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, TAU), v = rnd(0.6, 2.2);
+    chispas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.6, r: rnd(1, 2.4), vida: 1 });
+  }
+}
+
+function mostrarFrase(txt) { elFraseP.textContent = txt; elFrase.classList.add('visible'); fraseVisible = true; }
+function ocultarFrase() { elFrase.classList.remove('visible'); fraseVisible = false; }
+
+function descubrir(i) {
+  const s = estrellas[i];
+  s.found = true; s.t0 = t;
+  siguiente = i + 1;
+  ultimaAccion = ultimoHito = t;
+  campanita(i);
+  elProgreso.children[i].classList.add('on');
+  mostrarFrase(FRASES[i]);
+  setPista('');
+  cam.obj = { x: s.ux, y: s.uy + (cam.ay - 0.34) * H / (U * cam.z) };   // la estrella sube a ~1/3 de la pantalla
+  vel.x = vel.y = 0;
+  if (siguiente >= estrellas.length) { fase = 'cierre'; setTimeout(iniciarFinal, 6000); }
+}
+
+/* =====================================================================
+   Final: el árbol se completa y el cielo escribe el nombre con estrellas
+   ===================================================================== */
+function iniciarFinal() {
+  fase = 'final'; tFinal = t;
+  ocultarFrase();
+  setPista('');
+  cam.obj = { x: CENTRO.x, y: CENTRO.y, z: zFinal(), ay: ayFinal() };
+}
+function crearPoema() {
+  poemaCreando = true;
+  const hacer = () => {
+    const { top, libre } = espacioFinal(), fuente = n => n + 'px "Pinyon Script", "Brush Script MT", cursive';
+    let tam = Math.min(W * 0.34, libre * 0.27, 160);
+    g.font = fuente(tam);
+    while (g.measureText(PALABRA_ESTRELLAS).width > W * 0.84 && tam > 20) { tam -= 2; g.font = fuente(tam); }
+    poema = { t0: t, tam, fuente: fuente(tam), ancho: g.measureText(PALABRA_ESTRELLAS).width, y: top + libre * 0.83 };
+  };
+  if (document.fonts && document.fonts.load) document.fonts.load('100px "Pinyon Script"').then(hacer, hacer);
+  else hacer();
+}
+
+/* =====================================================================
+   Pista inferior
+   ===================================================================== */
+function setPista(txt) {
+  if (txt) elPista.textContent = txt;
+  if (txt !== textoPista) { textoPista = txt; elPista.classList.toggle('visible', !!txt); }
+}
+function actualizarPista() {
+  if (fase !== 'cielo' || fraseVisible || t - ultimoHito < 0.3) { if (fase !== 'cielo' || fraseVisible) setPista(''); return; }
+  const s = estrellas[siguiente]; if (!s) return;
+  const [x, y] = aPantalla(s.ux, s.uy);
+  const visible = x > 40 && x < W - 40 && y > 70 && y < H - 60;
+  setPista(visible ? 'Tócala ✦' : (siguiente === 0 ? 'Arrastra el cielo… una estrella te espera' : 'Sigue la luz'));
+}
+
+/* =====================================================================
+   Actualizar (la lógica de cada cuadro)
+   ===================================================================== */
+function actualizar(dt) {
+  if (fase === 'intro') { cam.x += 0.015 * dt; cam.y -= 0.006 * dt; }
+
+  // la cámara viaja suavemente hacia su objetivo (cuando se descubre una estrella o en el final)
+  if (cam.obj && !arr) {
+    const k = 1 - Math.pow(1 - (fase === 'final' ? 0.03 : 0.07), dt * 60);
+    cam.x += (cam.obj.x - cam.x) * k; cam.y += (cam.obj.y - cam.y) * k;
+    if (cam.obj.z !== undefined) cam.z += (cam.obj.z - cam.z) * k;
+    if (cam.obj.ay !== undefined) cam.ay += (cam.obj.ay - cam.ay) * k;
+  }
+  // inercia al soltar el dedo
+  if (!arr && fase === 'cielo' && !cam.obj && (vel.x || vel.y)) {
+    cam.x += vel.x * dt; cam.y += vel.y * dt;
+    const f = Math.pow(0.04, dt);
+    vel.x *= f; vel.y *= f;
+    if (Math.abs(vel.x) < 0.0005) vel.x = 0;
+    if (Math.abs(vel.y) < 0.0005) vel.y = 0;
+  }
+  // ayudita: si pasan unos segundos sin tocar nada, el cielo se desliza hacia la estrella
+  if (fase === 'cielo' && !arr && !cam.obj && !fraseVisible && t - ultimaAccion > 9 && estrellas[siguiente]) {
+    const s = estrellas[siguiente], k = 1 - Math.pow(1 - 0.006, dt * 60);
+    cam.x += (s.ux - cam.x) * k; cam.y += (s.uy - cam.y) * k;
+  }
+  if (fase === 'cielo') { cam.x = clamp(cam.x, -3.4, 3.4); cam.y = clamp(cam.y, -4, 3.8); }
+
+  // líneas de la constelación: se dibujan cuando sus dos estrellas ya fueron descubiertas
+  let completas = true;
+  for (const a of aristas) {
+    if (estrellas[a.a].found && estrellas[a.b].found) a.prog = Math.min(1, a.prog + dt / 1.1);
+    if (a.prog < 1) completas = false;
+  }
+  if (completas) brillo = Math.min(1, brillo + dt / 2.5);
+
+  if (fase === 'final') {
+    const tf = t - tFinal;
+    if (tf > 2.0 && !poema && !poemaCreando) crearPoema();
+    if (tf > 6.5) elFinal.classList.add('visible');
+    if (tf > 15) btnOtra.classList.add('visible');
+  }
+  actualizarPista();
+
+  // estrellas fugaces
+  if (fase !== 'intro' && !reducir && t > proxFugaz) {
+    const v = rnd(650, 950), a = rnd(0.35, 0.6);
+    fugaces.push({ x: rnd(W * 0.3, W * 1.05), y: rnd(0, H * 0.3), vx: -Math.cos(a) * v, vy: Math.sin(a) * v, u: 0, dur: rnd(0.7, 1.1) });
+    proxFugaz = t + (fase === 'final' ? rnd(2.5, 5) : rnd(6, 12));
+  }
+}
+
+/* =====================================================================
+   Dibujo
+   ===================================================================== */
+function halo(x, y, R, rgb, a) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, R);
+  gr.addColorStop(0, 'rgba(' + rgb + ',' + a + ')');
+  gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, R, 0, TAU); g.fill();
+}
+function destello(x, y, R, rot) {      // estrella de 4 puntas
+  g.save(); g.translate(x, y); g.rotate(rot || 0);
+  g.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? R * 0.22 : R; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  g.closePath(); g.fill(); g.restore();
+}
+function aurora() {
+  g.save(); g.globalCompositeOperation = 'lighter';
+  const bandas = [[0.25, 0.22, '60,230,200', 0.085, W * 0.9, 0], [0.7, 0.3, '130,100,255', 0.075, W * 0.8, 1.7], [0.5, 0.14, '255,120,170', 0.05, W * 0.7, 3.1]];
+  for (const [fx, fy, rgb, al, rad, ph] of bandas) {
+    const x = W * fx + Math.sin(t * 0.07 + ph) * W * 0.12 - cam.x * U * 0.05;
+    const y = H * fy + Math.cos(t * 0.05 + ph) * H * 0.04 - cam.y * U * 0.05;
+    g.save(); g.translate(x, y); g.scale(1, 0.38);
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, rad);
+    gr.addColorStop(0, 'rgba(' + rgb + ',' + al + ')'); gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rad, 0, TAU); g.fill(); g.restore();
+  }
+  g.restore();
+}
+function estrellasDeFondo() {
+  for (const c of capas) {
+    const ox = cam.x * U * c.f, oy = cam.y * U * c.f;
+    for (const s of c.st) {
+      const x = mod(s.x - ox, TW) - 100, y = mod(s.y - oy, TH) - 100;
+      if (x < -4 || x > W + 4 || y < -4 || y > H + 4) continue;
+      const a = s.a * (0.55 + 0.45 * Math.sin(t * s.vel + s.fase));
+      g.fillStyle = 'rgba(' + s.c + ',' + a.toFixed(3) + ')';
+      g.beginPath(); g.arc(x, y, s.r, 0, TAU); g.fill();
+      if (s.r > 1.6) {                              // las más grandes con destello en cruz
+        g.strokeStyle = 'rgba(' + s.c + ',' + (a * 0.5).toFixed(3) + ')'; g.lineWidth = 0.8;
+        g.beginPath(); g.moveTo(x - s.r * 4, y); g.lineTo(x + s.r * 4, y); g.moveTo(x, y - s.r * 4); g.lineTo(x, y + s.r * 4); g.stroke();
+      }
+    }
+  }
+}
+function constelacion() {
+  g.lineCap = 'round';
+  for (const a of aristas) {
+    if (a.prog <= 0) continue;
+    const A = estrellas[a.a], B = estrellas[a.b];
+    const [d, h] = A.t0 <= B.t0 ? [A, B] : [B, A];       // la línea nace desde la estrella descubierta primero
+    const [x1, y1] = aPantalla(d.ux, d.uy), [x2, y2] = aPantalla(h.ux, h.uy);
+    const e = 1 - Math.pow(1 - a.prog, 3), xe = x1 + (x2 - x1) * e, ye = y1 + (y2 - y1) * e;
+    g.strokeStyle = 'rgba(255,217,138,.14)'; g.lineWidth = 6;
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(xe, ye); g.stroke();
+    g.strokeStyle = 'rgba(255,230,170,.75)'; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(xe, ye); g.stroke();
+    if (a.prog < 1) { g.fillStyle = 'rgba(255,248,225,.95)'; g.beginPath(); g.arc(xe, ye, 2.6, 0, TAU); g.fill(); }
+  }
+}
+/* El toro de polvo de estrellas. Los puntos salen de los trazos del dibujo de Leonardo (x,y en píxeles). */
+const TRAZOS = [359,17,360,17,365,17,370,17,349,18,350,18,342,19,334,21,335,21,329,22,322,24,319,25,320,25,374,26,375,26,360,27,365,27,380,27,311,28,351,28,355,28,385,28,347,29,390,29,307,30,343,30,345,30,393,30,395,30,304,31,337,31,333,32,400,32,329,33,405,34,322,35,409,35,410,35,319,36,415,37,427,37,312,38,349,39,350,39,355,39,305,40,342,40,345,40,356,40,390,40,420,40,425,40,433,40,435,40,303,41,337,41,389,41,395,41,333,42,296,43,328,43,375,43,400,43,405,44,293,45,322,45,358,45,376,45,388,45,406,45,431,45,435,45,288,46,317,46,410,46,314,47,374,47,284,48,380,48,415,48,307,49,279,50,304,50,305,50,358,50,373,50,382,50,388,50,418,50,420,50,439,50,440,50,272,52,297,52,425,53,445,53,269,54,293,54,267,55,289,55,290,55,358,55,372,55,386,55,428,55,430,55,447,55,264,57,284,57,450,57,435,58,259,59,279,59,258,60,277,60,356,60,370,60,389,60,438,60,454,60,455,60,466,60,273,61,369,61,440,61,254,62,269,63,464,63,354,64,445,64,253,65,264,65,265,65,353,65,367,65,390,65,447,65,463,65,256,67,450,67,465,67,247,68,364,68,349,69,243,70,348,70,363,70,390,70,455,70,468,70,470,71,238,73,460,73,359,74,234,75,235,75,344,75,358,75,390,75,464,75,474,75,465,76,475,76,228,78,354,79,225,80,340,80,352,80,390,80,473,80,475,80,222,81,339,81,219,83,480,83,348,84,216,85,337,85,346,85,390,85,483,85,485,86,213,87,344,87,208,89,207,90,336,90,390,90,490,90,203,92,334,92,389,92,199,94,198,95,332,95,495,95,510,98,500,99,330,100,502,100,510,100,509,101,329,103,329,105,508,105,513,105,515,107,328,110,520,110,329,115,525,115,530,120,534,125,535,126,538,130,540,133,149,135,541,135,146,140,144,143,143,145,139,149,138,150,134,152,128,154,158,154,160,154,126,155,157,155,162,155,124,156,154,158,118,159,115,160,154,160,113,161,107,163,105,165,154,165,103,166,551,167,99,168,170,168,95,170,154,170,170,170,553,170,93,171,555,172,86,175,153,175,170,175,557,175,84,177,169,177,80,180,151,180,168,180,560,180,79,181,120,182,115,183,149,183,104,184,105,184,110,184,75,185,103,185,148,185,165,185,262,185,385,185,390,185,395,185,400,185,405,185,565,185,74,186,164,186,383,186,85,187,94,187,95,187,588,187,144,188,378,188,570,189,590,189,70,190,87,190,103,190,142,190,160,190,265,190,375,190,569,190,575,190,591,190,373,191,570,191,69,192,159,192,595,192,84,193,139,193,580,193,369,194,67,195,81,195,136,195,156,195,267,195,367,195,572,195,583,195,599,195,600,195,133,196,585,196,79,197,154,197,364,198,575,198,64,199,127,199,590,199,605,199,64,200,75,200,126,200,150,200,268,200,362,200,577,200,591,200,606,200,74,201,124,201,149,201,358,202,580,202,595,202,119,204,61,205,70,205,116,205,143,205,269,205,355,205,361,205,583,205,600,205,605,205,610,205,69,206,291,206,354,206,585,206,114,207,270,207,138,208,164,208,289,208,615,208,620,209,60,210,65,210,108,210,110,210,135,210,163,210,270,210,287,210,351,210,360,210,590,210,618,210,625,210,132,211,359,211,104,212,158,212,349,212,630,212,129,213,595,213,59,214,115,214,154,214,620,214,59,215,99,215,115,215,123,215,125,215,152,215,164,215,271,215,284,215,345,215,356,215,599,215,633,215,165,216,344,216,600,216,635,216,149,217,354,217,112,218,279,218,605,218,100,219,108,219,57,220,94,220,101,220,105,220,142,220,145,220,169,220,269,220,270,220,337,220,352,220,608,220,610,220,640,220,95,222,170,222,87,223,137,223,332,223,615,223,349,224,620,224,645,224,84,225,135,225,171,225,268,225,328,225,349,225,622,225,646,225,123,226,134,226,324,226,625,226,125,227,162,227,165,227,650,227,116,228,630,228,111,229,317,229,354,229,635,229,79,230,109,230,110,230,132,230,159,230,172,230,266,230,315,230,347,230,352,230,640,230,653,230,310,231,655,231,102,232,307,232,344,232,645,233,74,234,99,234,73,235,94,235,95,235,133,235,159,235,174,235,266,235,304,235,341,235,647,235,659,235,660,236,175,237,274,237,285,237,290,237,281,238,295,238,335,238,650,238,278,239,305,239,332,239,70,240,134,240,158,240,176,240,275,240,293,240,306,240,310,240,324,240,325,240,330,240,653,240,665,240,69,241,135,241,315,241,655,242,677,243,274,244,289,244,65,245,132,245,138,245,159,245,274,245,288,245,658,245,670,245,678,245,64,246,680,246,660,247,140,249,160,249,61,250,136,250,141,250,160,250,275,250,285,250,663,250,678,250,284,252,665,252,680,253,59,255,144,255,162,255,283,255,668,255,683,255,145,256,670,256,685,257,68,259,59,260,67,260,149,260,164,260,282,260,674,260,686,260,165,261,675,261,150,262,58,265,64,265,153,265,168,265,283,265,680,265,685,265,170,266,155,267,175,268,180,269,60,270,158,270,181,270,59,271,160,271,185,272,165,274,59,275,166,275,189,275,190,276,418,277,738,277,170,278,56,280,172,280,195,280,415,280,740,280,412,281,175,282,322,282,325,282,401,283,745,283,330,284,399,284,407,284,55,285,180,285,200,285,321,285,331,285,398,285,405,285,748,285,54,286,335,286,394,286,340,287,404,287,750,287,345,288,387,288,185,289,350,289,376,289,380,289,187,290,205,290,322,290,351,290,355,290,372,290,375,290,397,290,754,290,360,291,365,291,755,291,190,292,394,292,388,294,194,295,208,295,324,295,383,295,385,295,759,295,889,295,195,296,325,296,375,297,760,297,210,298,370,298,363,299,369,299,878,299,880,299,200,300,211,300,326,300,361,300,365,300,762,300,875,300,881,300,890,300,232,301,549,301,872,301,895,301,900,302,205,304,370,304,729,304,730,304,735,304,206,305,215,305,229,305,230,305,330,305,548,305,726,305,739,305,740,305,765,305,883,305,897,305,220,307,724,307,745,307,864,308,210,309,211,310,230,310,334,310,384,310,385,310,548,310,723,310,749,310,767,310,863,310,335,311,750,311,229,312,390,312,395,314,719,314,770,314,859,314,214,315,229,315,339,315,398,315,400,315,548,315,723,315,754,315,771,315,858,315,879,315,215,316,340,316,205,317,235,317,755,317,234,318,405,318,853,318,253,319,255,319,345,319,410,319,208,320,217,320,229,320,232,320,251,320,346,320,353,320,411,320,548,320,724,320,757,320,775,320,848,320,855,320,877,320,355,321,360,321,210,322,248,322,415,322,365,323,370,323,375,323,854,323,380,324,760,324,780,324,213,325,219,325,220,325,225,325,246,325,368,325,383,325,420,325,425,325,549,325,723,325,761,325,781,325,844,325,854,325,876,325,550,326,244,327,370,327,385,327,430,327,435,328,440,328,445,329,785,329,243,330,372,330,386,330,446,330,450,330,455,330,551,330,722,330,765,330,786,330,842,330,853,330,874,330,460,331,465,331,470,331,475,331,556,331,375,332,480,333,485,333,490,334,495,334,790,334,240,335,379,335,386,335,500,335,552,335,721,335,770,335,792,335,842,335,852,335,873,335,239,336,380,336,505,336,510,337,795,337,515,338,775,338,242,340,388,340,519,340,520,340,554,340,720,340,777,340,800,340,842,340,850,340,871,340,525,341,780,341,245,342,805,342,530,343,785,343,848,343,869,343,390,344,719,344,810,344,248,345,390,345,534,345,535,345,553,345,719,345,789,345,790,345,811,345,868,345,250,346,815,346,795,347,333,349,800,349,828,349,830,349,835,349,863,349,253,350,334,350,391,350,718,350,805,350,817,350,827,350,862,350,335,351,695,351,820,351,340,352,810,352,847,352,841,354,255,355,345,355,394,355,695,355,717,355,828,355,830,355,835,355,840,355,694,356,350,358,395,358,256,360,353,360,395,360,694,360,715,360,355,361,500,361,695,361,508,364,510,364,515,364,520,364,714,364,257,365,359,365,360,365,395,365,501,365,505,365,523,365,696,365,713,365,365,369,394,369,499,369,258,370,366,370,370,370,394,370,498,370,697,370,710,370,375,372,380,372,385,374,258,375,386,375,495,375,699,375,494,376,700,376,259,380,294,380,491,380,700,380,260,381,489,384,263,385,291,385,488,385,703,385,574,388,707,388,289,389,265,390,288,390,486,390,575,390,705,390,264,392,284,394,484,394,268,395,283,395,483,395,510,395,515,395,579,395,709,395,509,396,710,396,270,397,520,397,580,397,478,398,525,398,530,398,276,399,535,399,275,400,475,400,506,400,537,400,585,400,715,400,724,400,725,400,474,401,540,401,545,403,504,404,470,405,504,405,550,405,590,405,720,405,469,406,505,406,555,406,560,408,565,409,595,409,466,410,505,410,566,410,597,410,724,410,570,411,575,412,725,412,504,413,580,414,465,415,504,415,583,415,585,415,598,415,727,415,590,416,468,420,504,420,728,420,470,422,716,422,499,423,720,424,730,424,473,425,503,425,721,425,730,425,475,426,725,426,480,429,652,429,481,430,502,430,654,430,655,430,721,430,727,430,735,430,485,431,490,433,660,433,499,434,494,435,495,435,663,435,724,435,736,435,665,436,670,438,725,438,674,440,725,440,737,440,675,441,680,443,682,445,727,445,738,445,685,446,690,449,691,450,728,450,738,450,695,452,730,454,698,455,730,455,739,455,700,457,703,460,730,460,739,460,705,462,709,465,731,465,740,465,710,467,712,470,733,470,741,470,735,474,714,475,736,475,742,475,715,476,715,480,738,480,743,480,715,485,744,485,745,487,715,490,746,490,715,495,748,495,750,498,716,500,751,500,755,502,716,505,758,505,760,508,716,510,760,510,757,511,716,515,757,515,715,520,755,520,754,522,713,523,710,525,717,525,749,525,750,525,703,526,705,526,699,530,745,530,744,531,697,535,744,535,700,537,698,540,744,540,745,543,697,545,745,545,693,548,700,549,691,550,701,550,745,550,705,553,710,554,691,555,714,555,715,555];
+const polvo = [];
+for (let i = 0; i < TRAZOS.length; i += 2) polvo.push({
+  ux: (TRAZOS[i] - 477) / 106 + 0.1, uy: (TRAZOS[i + 1] - 286) / 106 - 0.1,   // destino
+  sx: rnd(-5, 5), sy: rnd(-6, 6),                                             // desde dónde vuela
+  d: rnd(0, 0.45), r: rnd(0.8, 1.7), fase: rnd(0, TAU)
+});
+let avanceToro = 0;
+function toro(dt) {
+  if (brillo <= 0) return;
+  avanceToro = Math.min(1, avanceToro + dt / 4.5);
+  const [ox, oy] = aPantalla(0, 0), e = U * cam.z, tam = clamp(e / 70, 0.7, 1.8);
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (const p of polvo) {
+    const k = reducir ? 1 : clamp((avanceToro - p.d) / 0.55, 0, 1);
+    if (k <= 0) continue;
+    const q = 1 - Math.pow(1 - k, 3);
+    const x = ox + (p.sx + (p.ux - p.sx) * q) * e, y = oy + (p.sy + (p.uy - p.sy) * q) * e;
+    const a = k * (0.7 + 0.3 * Math.sin(t * 2.4 + p.fase)), r = p.r * tam;
+    g.fillStyle = 'rgba(40,150,255,' + (a * 0.16).toFixed(3) + ')'; g.beginPath(); g.arc(x, y, r * 3, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(165,232,255,' + a.toFixed(3) + ')'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  }
+  g.restore();
+}
+function estrellaMensaje(s) {
+  const [x, y] = aPantalla(s.ux, s.uy);
+  if (x < -180 || x > W + 180 || y < -180 || y > H + 180) return;
+  const esSig = s.i === siguiente && fase === 'cielo';
+  const punta = s.i === estrellas.length - 1;
+  const esc = clamp(cam.z, 0.5, 1.2);
+  if (s.found) {
+    const p = Math.min(1, (t - s.t0) / 1.2);
+    halo(x, y, (punta ? 70 : 46) * esc, '255,217,138', 0.5 * p);
+    g.fillStyle = 'rgba(255,248,230,' + p + ')';
+    destello(x, y, (punta ? 20 : 14) * esc, 0);
+    if (punta) { g.fillStyle = 'rgba(255,230,170,' + 0.7 * p + ')'; destello(x, y, 14 * esc, Math.PI / 4 + t * 0.15); }
+    g.beginPath(); g.arc(x, y, 3.2 * esc, 0, TAU); g.fill();
+    const o = (t - s.t0) / 1.6;                           // onda al descubrirla
+    if (o < 1) { g.strokeStyle = 'rgba(255,230,170,' + ((1 - o) * 0.6).toFixed(3) + ')'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, o * 180 * esc, 0, TAU); g.stroke(); }
+  } else if (esSig) {
+    const encima = mouse && sobreLuz(mouse.x, mouse.y);
+    if (encima) { halo(x, y, 72, '255,240,200', 0.7); g.strokeStyle = 'rgba(255,248,230,.95)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 30, 0, TAU); g.stroke(); }
+    const pu = 0.5 + 0.5 * Math.sin(t * 3);
+    halo(x, y, (34 + 10 * pu) * esc, '255,217,138', 0.35 + 0.3 * pu);
+    g.fillStyle = 'rgba(255,236,190,.95)'; destello(x, y, (9 + 3 * pu) * esc, t * 0.4);
+    const r = (t * 0.6) % 1;
+    g.strokeStyle = 'rgba(255,217,138,' + ((1 - r) * 0.5).toFixed(3) + ')'; g.lineWidth = 1.2;
+    g.beginPath(); g.arc(x, y, (12 + r * 52) * esc, 0, TAU); g.stroke();
+    for (let k = 0; k < 3; k++) {                         // lucecitas que giran alrededor
+      const a = t * 1.2 + k * 2.1;
+      g.fillStyle = 'rgba(255,240,200,.8)'; g.beginPath(); g.arc(x + Math.cos(a) * 24 * esc, y + Math.sin(a) * 24 * esc, 1.6, 0, TAU); g.fill();
+    }
+  } else {
+    g.fillStyle = 'rgba(200,215,255,.28)'; g.beginPath(); g.arc(x, y, 1.8, 0, TAU); g.fill();   // dormida: apenas se ve
+  }
+}
+function lucesDeTauro() {
+  if (brillo < 0.2) return;
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (const l of luces) {
+    const u = clamp((brillo - 0.2) / 0.8 * 2.4 - l.d, 0, 1);
+    if (u <= 0) continue;
+    const [x, y] = aPantalla(l.ux, l.uy), a = u * (0.55 + 0.45 * Math.sin(t * 2.2 + l.fase));
+    g.fillStyle = 'rgba(' + l.c + ',' + (a * 0.18).toFixed(3) + ')'; g.beginPath(); g.arc(x, y, 9, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(' + l.c + ',' + a.toFixed(3) + ')'; g.beginPath(); g.arc(x, y, 2.4, 0, TAU); g.fill();
+  }
+  g.restore();
+}
+function poemaDeEstrellas() {          // el nombre se escribe solo, en letra dorada
+  if (!poema) return;
+  const { tam, ancho, y } = poema, p = reducir ? 1 : clamp((t - poema.t0) / 2.8, 0, 1);
+  const x0 = W / 2 - ancho / 2 - tam * 0.3, largo = ancho + tam * 0.6, xp = x0 + largo * p;
+  g.save();
+  g.beginPath(); g.rect(x0, y - tam, xp - x0, tam * 2); g.clip();
+  g.font = poema.fuente; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  const oro = g.createLinearGradient(0, y - tam / 2, 0, y + tam / 2);
+  oro.addColorStop(0, '#fffaf0'); oro.addColorStop(0.55, '#ffe2a0'); oro.addColorStop(1, '#f2b95c');
+  g.shadowColor = 'rgba(255,190,80,.85)'; g.shadowBlur = 24;
+  g.fillStyle = oro; g.fillText(PALABRA_ESTRELLAS, W / 2, y);
+  g.shadowBlur = 8; g.strokeStyle = oro; g.lineWidth = Math.max(0.6, tam * 0.012);   // engrosa un poco la letra
+  g.strokeText(PALABRA_ESTRELLAS, W / 2, y);
+  g.restore();
+  g.fillStyle = 'rgba(255,248,225,.95)';
+  if (p < 1) { const yp = y + Math.sin(t * 9) * tam * 0.18; halo(xp, yp, 26, '255,217,138', 0.8); destello(xp, yp, 9, t * 3); }
+  else for (let k = 0; k < 5; k++) {   // destellos alrededor del nombre
+    const b = Math.max(0, Math.sin(t * 1.8 + k * 1.9));
+    destello(W / 2 + (k / 4 - 0.5) * ancho, y + (k % 2 ? 0.42 : -0.46) * tam, 7 * b, 0);
+  }
+}
+let mouse = null;                      // posición del mouse (solo compu)
+function compas() {
+  if (fase !== 'cielo') return;
+  const s = estrellas[siguiente]; if (!s) return;
+  const a = clamp((t - ultimoHito - RETRASO_COMPAS - (fraseVisible ? 1 : 0)) / 0.4, 0, 1); if (a <= 0) return;
+  const [x, y] = aPantalla(s.ux, s.uy), m = 46, top = 76;
+  if (x > 20 && x < W - 20 && y > 60 && y < H - 30) return;   // la estrella ya se ve
+  const dx = x - W / 2, dy = y - H / 2;
+  const kx = (W / 2 - m) / Math.max(1e-6, Math.abs(dx)), ky = ((dy < 0 ? H / 2 - top : H / 2 - m)) / Math.max(1e-6, Math.abs(dy));
+  const k = Math.min(kx, ky), px = W / 2 + dx * k, py = H / 2 + dy * k, ang = Math.atan2(dy, dx);
+  const pu = reducir ? 0.5 : 0.5 + 0.5 * Math.sin(t * 4);
+  g.save(); g.translate(px, py);
+  halo(0, 0, 34, '255,217,138', (0.22 + 0.18 * pu) * a);
+  g.globalAlpha = a;
+  g.rotate(ang);
+  const punta = g.createLinearGradient(16, 0, 30, 0);        // punta que mira hacia la estrella
+  punta.addColorStop(0, '#ffd98a'); punta.addColorStop(1, '#fff6e2');
+  g.fillStyle = punta;
+  g.beginPath(); g.moveTo(29 + pu * 3, 0); g.quadraticCurveTo(20, -3, 15, -10); g.quadraticCurveTo(19, 0, 15, 10); g.quadraticCurveTo(20, 3, 29 + pu * 3, 0); g.fill();
+  g.rotate(-ang);
+  g.fillStyle = 'rgba(8,14,42,.82)'; g.strokeStyle = 'rgba(255,217,138,.9)'; g.lineWidth = 1.4;
+  g.beginPath(); g.arc(0, 0, 15, 0, TAU); g.fill(); g.stroke();
+  g.fillStyle = '#ffecbe'; destello(0, 0, 8 + pu * 2, 0);      // estrellita en el centro
+  g.restore();
+}
+function lienzo(w, h) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * DPR); c.height = Math.round(h * DPR);
+  const x = c.getContext('2d'); x.scale(DPR, DPR);
+  return [c, x];
+}
+function mancha(x, px, py, r, rgb, a) {
+  const gr = x.createRadialGradient(px, py, 0, px, py, r);
+  gr.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+  x.fillStyle = gr; x.fillRect(px - r, py - r, r * 2, r * 2);
+}
+let lactea = null, paisaje = null;
+function crearFondo() {
+  const w = W + 200, h = H + 200, [c, x] = lienzo(w, h);
+  const campana = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+  const punto = () => { const k = Math.random(); return [k * w, h * (0.78 - 0.62 * k), k]; };   // banda en diagonal
+  for (let i = 0; i < 90; i++) {                        // nubes de gas
+    const [px, py] = punto(), r = rnd(40, 130);
+    mancha(x, px + campana() * 60, py + campana() * 90, r, ['110,90,220', '60,130,220', '200,100,170', '230,190,150'][i % 4], rnd(0.03, 0.075));
+  }
+  for (let i = 0; i < 1800; i++) {                      // polvo de la Vía Láctea
+    const [px, py] = punto();
+    x.fillStyle = 'rgba(' + (i % 5 ? '220,230,255' : '255,225,180') + ',' + rnd(0.12, 0.65).toFixed(2) + ')';
+    const r = rnd(0.3, 1);
+    x.fillRect(px + campana() * 90, py + campana() * 130, r, r);
+  }
+  lactea = c;
+}
+function crearPaisaje() {
+  const w = W + 200, h = Math.max(90, H * 0.17), [c, x] = lienzo(w, h), agua = h * 0.64;
+  const cordillera = (alto, tramo) => {                 // picos irregulares
+    const p = [[0, agua - alto * rnd(0.3, 0.7)]];
+    for (let px = 0, k = 0; px < w; k++) { px += rnd(tramo * 0.6, tramo * 1.4); p.push([px, agua - alto * (k % 2 ? rnd(0.2, 0.45) : rnd(0.6, 1))]); }
+    const q = [p[0]];                                   // bordes quebrados, como roca
+    for (let i = 1; i < p.length; i++) {
+      const [ax, ay] = p[i - 1], [bx, by] = p[i];
+      for (let k = 1; k <= 6; k++) q.push([ax + (bx - ax) * k / 6, ay + (by - ay) * k / 6 + (k < 6 ? rnd(-3, 3) : 0)]);
+    }
+    return q;
+  };
+  const pintar = (q, arriba, abajo, filo) => {
+    const gr = x.createLinearGradient(0, 0, 0, agua);
+    gr.addColorStop(0, arriba); gr.addColorStop(1, abajo); x.fillStyle = gr;
+    x.beginPath(); x.moveTo(0, agua); q.forEach(([a, b]) => x.lineTo(a, b)); x.lineTo(w, agua); x.closePath(); x.fill();
+    x.strokeStyle = filo; x.lineWidth = 1; x.beginPath(); q.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.stroke();
+  };
+  pintar(cordillera(h * 0.6, 70), '#242c5c', '#141a3e', 'rgba(170,185,255,.35)');
+  const bruma = x.createLinearGradient(0, agua - h * 0.4, 0, agua);   // bruma
+  bruma.addColorStop(0, 'rgba(120,100,190,0)'); bruma.addColorStop(1, 'rgba(120,100,190,.28)');
+  x.fillStyle = bruma; x.fillRect(0, agua - h * 0.4, w, h * 0.4);
+  pintar(cordillera(h * 0.34, 100), '#0d1230', '#060a1e', 'rgba(140,160,230,.22)');
+  const lago = x.createLinearGradient(0, agua, 0, h);
+  lago.addColorStop(0, '#111a42'); lago.addColorStop(1, '#03050f');
+  x.fillStyle = lago; x.fillRect(0, agua, w, h - agua);
+  for (let i = 0; i < 140; i++) {                               // reflejos en el agua
+    x.fillStyle = 'rgba(' + (i % 4 ? '170,190,255' : '255,217,138') + ',' + rnd(0.05, 0.3).toFixed(2) + ')';
+    x.fillRect(rnd(0, w), rnd(agua + 2, h), rnd(3, 16), 1);
+  }
+  paisaje = c;
+}
+function viaLactea() {
+  if (!lactea) return;
+  g.drawImage(lactea, -100 - clamp(cam.x * U * 0.05, -90, 90), -100 - clamp(cam.y * U * 0.05, -90, 90), W + 200, lactea.height / DPR);
+}
+function horizonte() {
+  if (!paisaje) return;
+  const h = paisaje.height / DPR;
+  g.drawImage(paisaje, -100 - clamp(cam.x * U * 0.03, -90, 90), H - h, paisaje.width / DPR, h);
+}
+function fugacesYNieve(dt) {
+  for (let i = fugaces.length - 1; i >= 0; i--) {
+    const f = fugaces[i]; f.u += dt / f.dur; f.x += f.vx * dt; f.y += f.vy * dt;
+    if (f.u >= 1) { fugaces.splice(i, 1); continue; }
+    const a = Math.sin(Math.PI * f.u), gr = g.createLinearGradient(f.x, f.y, f.x - f.vx * 0.16, f.y - f.vy * 0.16);
+    gr.addColorStop(0, 'rgba(255,248,230,' + a + ')'); gr.addColorStop(1, 'rgba(255,248,230,0)');
+    g.strokeStyle = gr; g.lineWidth = 1.6; g.beginPath(); g.moveTo(f.x, f.y); g.lineTo(f.x - f.vx * 0.16, f.y - f.vy * 0.16); g.stroke();
+  }
+  if (fase === 'intro' || reducir) return;
+  const n = fase === 'final' ? copos.length : Math.floor(copos.length * 0.4);
+  g.fillStyle = 'rgba(255,255,255,.6)';
+  for (let i = 0; i < n; i++) {
+    const c = copos[i];
+    c.y += c.vy * dt; c.x += Math.sin(t * 0.7 + c.fase) * c.amp * dt;
+    if (c.y > H + 6) { c.y = -6; c.x = rnd(0, W); }
+    g.beginPath(); g.arc(c.x, c.y, c.r, 0, TAU); g.fill();
+  }
+}
+function chispasToque() {
+  for (let i = chispas.length - 1; i >= 0; i--) {
+    const c = chispas[i]; c.x += c.vx; c.y += c.vy; c.vy += 0.02; c.vida -= 0.02;
+    if (c.vida <= 0) { chispas.splice(i, 1); continue; }
+    g.fillStyle = 'rgba(255,230,170,' + c.vida.toFixed(3) + ')'; g.beginPath(); g.arc(c.x, c.y, c.r, 0, TAU); g.fill();
+  }
+}
+function dibujar(dt) {
+  g.clearRect(0, 0, W, H);
+  viaLactea();
+  aurora();
+  estrellasDeFondo();
+  toro(dt);
+  constelacion();
+  for (const s of estrellas) estrellaMensaje(s);
+  lucesDeTauro();
+  horizonte();
+  poemaDeEstrellas();
+  fugacesYNieve(dt);
+  chispasToque();
+  compas();
+}
+
+function frame(ahora) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (ahora - ultimo) / 1000 || 0.016);
+  ultimo = ahora; t += dt;
+  actualizar(dt); dibujar(dt);
+  cv.classList.toggle('sobre', !!mouse && !arr && sobreLuz(mouse.x, mouse.y));
+}
+btnOtra.addEventListener('click', () => { location.href = 'navidad-2026-regalo.html' + location.search; });
+ajustar();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
